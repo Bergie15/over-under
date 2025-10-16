@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Over/Under Betting App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react@18/umd/react.development.js"
+    ></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+    ></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  </head>
+  <body class="bg-slate-50 text-slate-800">
+    <div id="root" class="min-h-screen p-6"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      const STORAGE_KEY = "overunder-bets:v1";
+      const USERS = ["Alice", "Bob", "Charlie", "Dana"];
+
+      function App() {
+        const [bets, setBets] = useState([]);
+        const [title, setTitle] = useState("");
+        const [description, setDescription] = useState("");
+        const [selectedUser, setSelectedUser] = useState(USERS[0]);
+
+        // Load bets from localStorage on mount
+        useEffect(() => {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) setBets(parsed);
+            } catch (e) {
+              console.warn("Failed to parse saved bets", e);
+            }
+          }
+        }, []);
+
+        // Save bets to localStorage whenever they change
+        useEffect(() => {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(bets));
+        }, [bets]);
+
+        function handleAddBet(e) {
+          e.preventDefault();
+          if (!title.trim()) return;
+          const newBet = {
+            id: Date.now(),
+            title: title.trim(),
+            description: description.trim(),
+            picks: {}, // { userName: "Over"|"Under" }
+          };
+          setBets([newBet, ...bets]);
+          setTitle("");
+          setDescription("");
+        }
+
+        function handlePick(betId, user, pick) {
+          setBets((prev) =>
+            prev.map((b) =>
+              b.id === betId ? { ...b, picks: { ...b.picks, [user]: pick } } : b
+            )
+          );
+        }
+
+        function handleDelete(betId) {
+          if (confirm("Delete this bet?")) {
+            setBets((prev) => prev.filter((b) => b.id !== betId));
+          }
+        }
+
+        return (
+          <div className="max-w-4xl mx-auto">
+            <header className="mb-6">
+              <h1 className="text-3xl font-semibold mb-2">
+                Over/Under Betting App
+              </h1>
+              <p className="text-slate-600">
+                Select a user and place Over/Under bets.
+              </p>
+            </header>
+
+            {/* User selector */}
+            <div className="mb-6">
+              <label className="block font-medium mb-1">Select User:</label>
+              <select
+                value={selectedUser}
+                onChange={(e) => setSelectedUser(e.target.value)}
+                className="px-3 py-2 rounded-md border focus:outline-none focus:ring-2 focus:ring-sky-300"
+              >
+                {USERS.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Add new bet */}
+            <section className="p-6 bg-white rounded-2xl shadow-md mb-6">
+              <h2 className="text-xl font-medium mb-4">Create a new bet</h2>
+              <form onSubmit={handleAddBet} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">
+                    Bet title
+                  </label>
+                  <input
+                    className="w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-300"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Example: Total points in game"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows="2"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Optional description..."
+                    className="w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-300"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-sky-600 text-white hover:bg-sky-700"
+                >
+                  Create Bet
+                </button>
+              </form>
+            </section>
+
+            {/* Bets list */}
+            <section>
+              <h2 className="text-xl font-medium mb-4">Active Bets</h2>
+              {bets.length === 0 ? (
+                <div className="text-slate-500">
+                  No bets yet. Create one above.
+                </div>
+              ) : (
+                <ul className="space-y-4">
+                  {bets.map((bet) => (
+                    <li key={bet.id} className="p-4 rounded-lg border bg-white">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <div className="font-semibold text-lg">
+                            {bet.title}
+                          </div>
+                          {bet.description && (
+                            <div className="text-slate-600">
+                              {bet.description}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => handleDelete(bet.id)}
+                          className="px-2 py-1 rounded-md border text-red-600 text-sm"
+                        >
+                          Delete
+                        </button>
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2">
+                        {["Over", "Under"].map((option) => (
+                          <button
+                            key={option}
+                            onClick={() =>
+                              handlePick(bet.id, selectedUser, option)
+                            }
+                            className={`px-3 py-1 rounded-md border font-medium ${
+                              bet.picks[selectedUser] === option
+                                ? "bg-sky-600 text-white"
+                                : "bg-white text-slate-700 hover:bg-slate-100"
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Show all user picks */}
+                      {Object.keys(bet.picks).length > 0 && (
+                        <div className="mt-3 text-sm text-slate-600">
+                          <strong>Picks:</strong>{" "}
+                          {USERS.map((u) => (
+                            <span key={u} className="mr-3">
+                              {u}: {bet.picks[u] || "-"}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
